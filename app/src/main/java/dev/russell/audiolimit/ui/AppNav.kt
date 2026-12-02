@@ -1,5 +1,6 @@
 package dev.russell.audiolimit.ui
 
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
@@ -64,7 +65,8 @@ fun AppNav() {
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding)) {
+        // Consume the insets this padding covers, or EditRuleScreen's own Scaffold applies them a second time.
+        NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable("home") { HomeScreen(onAddRule = { nav.navigate("rule/0?pkg=$it") }) }
             composable("rules") { RulesScreen(onOpen = { nav.navigate("rule/$it") }) }
             composable(
