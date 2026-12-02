@@ -24,6 +24,10 @@ class AppCatalog(private val context: Context) {
         }
     }
 
+    /** The icon if [icon] has already loaded it, without touching the package manager. */
+    fun cachedIcon(pkg: String): Bitmap? = icons[pkg]
+
+    /** Loads from the package manager on a cache miss, so call it off the main thread. */
     fun icon(pkg: String): Bitmap? = icons[pkg] ?: try {
         pm.getApplicationIcon(pkg).toBitmap(width = ICON_PX, height = ICON_PX).also { icons[pkg] = it }
     } catch (_: PackageManager.NameNotFoundException) {

@@ -1,6 +1,7 @@
 package dev.russell.audiolimit.ui.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -11,22 +12,40 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.russell.audiolimit.appGraph
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
 
+/** A finished icon lookup; [bitmap] is null when the app isn't installed. */
+private class LoadedIcon(val bitmap: ImageBitmap?)
+
 @Composable
 fun AppIcon(pkg: String, modifier: Modifier = Modifier.size(40.dp)) {
-    val context = LocalContext.current
-    val bitmap = remember(pkg) { context.appGraph.apps.icon(pkg)?.asImageBitmap() }
-    if (bitmap != null) Image(bitmap, contentDescription = null, modifier = modifier)
-    else Icon(Icons.Default.Android, contentDescription = null, modifier = modifier)
+    val apps = LocalContext.current.appGraph.apps
+    // Loading an icon goes through the package manager and decodes a drawable: keep it off the main thread.
+    var icon by remember(pkg) { mutableStateOf(apps.cachedIcon(pkg)?.let { LoadedIcon(it.asImageBitmap()) }) }
+    LaunchedEffect(pkg) {
+        if (icon == null) icon = LoadedIcon(withContext(Dispatchers.IO) { apps.icon(pkg) }?.asImageBitmap())
+    }
+    val bitmap = icon?.bitmap
+    when {
+        icon == null -> Box(modifier)
+        bitmap != null -> Image(bitmap, contentDescription = null, modifier = modifier)
+        else -> Icon(Icons.Default.Android, contentDescription = null, modifier = modifier)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
