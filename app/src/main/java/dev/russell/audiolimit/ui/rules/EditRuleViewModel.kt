@@ -10,6 +10,7 @@ import dev.russell.audiolimit.data.AppEntry
 import dev.russell.audiolimit.domain.Rule
 import dev.russell.audiolimit.domain.RuleKind
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -33,6 +34,9 @@ class EditRuleViewModel(
         private set
 
     val isNew get() = ruleId == 0L
+
+    /** The save or delete in flight. A second tap meanwhile would insert a duplicate rule and pop twice. */
+    private var pending: Job? = null
 
     /** Set while this rule is blocking or warning; the editor then only accepts stricter changes. */
     val lockedUntil: StateFlow<ZonedDateTime?> = graph.enforcer.evaluation
@@ -65,14 +69,16 @@ class EditRuleViewModel(
 
     fun save(onDone: () -> Unit) {
         val rule = draft ?: return
-        viewModelScope.launch {
+        if (pending?.isActive == true) return
+        pending = viewModelScope.launch {
             error = graph.guard.saveRule(rule)
             if (error == null) onDone()
         }
     }
 
     fun delete(onDone: () -> Unit) {
-        viewModelScope.launch {
+        if (pending?.isActive == true) return
+        pending = viewModelScope.launch {
             error = graph.guard.deleteRule(ruleId)
             if (error == null) onDone()
         }
