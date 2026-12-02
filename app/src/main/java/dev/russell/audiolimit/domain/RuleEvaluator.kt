@@ -20,8 +20,12 @@ data class RuleStatus(
     val isBlocking get() = limitReached || activeWindowEnd != null
     val remainingMillis: Long? get() = limitMillis?.let { (it - usedMillis).coerceAtLeast(0) }
 
-    /** The limit is about to run out: the warning is due, and the rule is frozen like a lock. */
-    val isWarning get() = warnMillis > 0 && (remainingMillis ?: 0) in 1..warnMillis
+    /**
+     * The limit is about to run out: the warning is due, and the rule is frozen like a lock. Nothing
+     * counts until something has played today, or a limit no longer than the warn time would be frozen
+     * from every reset to the next and could never be edited again.
+     */
+    val isWarning get() = warnMillis > 0 && usedMillis > 0 && (remainingMillis ?: 0) in 1..warnMillis
 
     /** When the block lifts. A reached limit holds until the next reset. */
     val blockedUntil: ZonedDateTime?
@@ -35,6 +39,7 @@ data class RuleStatus(
         get() = listOfNotNull(blockedUntil, nextReset.takeIf { isWarning }).maxOrNull()
 }
 
+/** Deliberately not a data class: HomeViewModel relies on every Enforcer refresh reaching collectors. */
 class Evaluation(
     val statuses: List<RuleStatus>,
     /** Every app that has ever played media. */

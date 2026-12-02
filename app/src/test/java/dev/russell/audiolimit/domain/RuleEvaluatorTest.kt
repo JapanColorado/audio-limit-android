@@ -117,4 +117,17 @@ class RuleEvaluatorTest {
         // Warnings off: no freeze until the limit itself is reached.
         assertThat(status(56 * min, warn = 0).isFrozen).isFalse()
     }
+
+    @Test
+    fun `a limit no longer than the warn time only freezes once something has played`() {
+        val rule = Rule(1, "Short", RuleKind.APP, setOf("a"), limitMinutes = 15)
+        fun status(used: Long) =
+            RuleEvaluator.evaluate(listOf(rule), mapOf("a" to used), setOf("a"), friNoon, 4, 30 * min).statusOf(1)!!
+
+        // Otherwise it would be frozen from every reset to the next, and never editable again.
+        assertThat(status(0).isFrozen).isFalse()
+        assertThat(status(0).frozenUntil).isNull()
+        assertThat(status(1 * min).isWarning).isTrue()
+        assertThat(status(1 * min).frozenUntil).isEqualTo(at(17, 4))
+    }
 }
