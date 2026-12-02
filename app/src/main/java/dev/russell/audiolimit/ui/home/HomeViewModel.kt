@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import dev.russell.audiolimit.AppGraph
 import dev.russell.audiolimit.domain.RuleStatus
 import dev.russell.audiolimit.domain.UsageDay
-import dev.russell.audiolimit.ui.ticker
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -33,7 +32,9 @@ data class HomeState(
 
 class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     val state: StateFlow<HomeState> =
-        combine(graph.enforcer.evaluation, graph.tracker.playing, ticker(REFRESH_MS)) { evaluation, playing, _ ->
+        // No polling needed: the Enforcer publishes a new Evaluation after every usage write and on its
+        // 15 s tick (Evaluation has no equals, so the StateFlow never drops one), and usage only changes on writes.
+        combine(graph.enforcer.evaluation, graph.tracker.playing) { evaluation, playing ->
             evaluation to playing
         }.map { (evaluation, playing) ->
             val now = ZonedDateTime.now()
@@ -53,8 +54,4 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             }.sortedByDescending { it.usedMillis }
             HomeState(dayStart, totals.values.sum(), rows, evaluation.statuses.filter { it.isBlocking })
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
-
-    private companion object {
-        const val REFRESH_MS = 5_000L
-    }
 }
