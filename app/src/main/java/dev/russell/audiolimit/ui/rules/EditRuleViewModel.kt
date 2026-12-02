@@ -10,7 +10,6 @@ import dev.russell.audiolimit.data.AppEntry
 import dev.russell.audiolimit.domain.Rule
 import dev.russell.audiolimit.domain.RuleKind
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -35,8 +34,11 @@ class EditRuleViewModel(
 
     val isNew get() = ruleId == 0L
 
-    /** The save or delete in flight. A second tap meanwhile would insert a duplicate rule and pop twice. */
-    private var pending: Job? = null
+    /**
+     * Set from a Save/Delete tap until it fails, and kept after success: the screen still takes taps
+     * while it animates out, and a second save would insert a duplicate rule and pop twice.
+     */
+    private var busy = false
 
     /** Set while this rule is blocking or warning; the editor then only accepts stricter changes. */
     val lockedUntil: StateFlow<ZonedDateTime?> = graph.enforcer.evaluation
@@ -69,18 +71,20 @@ class EditRuleViewModel(
 
     fun save(onDone: () -> Unit) {
         val rule = draft ?: return
-        if (pending?.isActive == true) return
-        pending = viewModelScope.launch {
+        if (busy) return
+        busy = true
+        viewModelScope.launch {
             error = graph.guard.saveRule(rule)
-            if (error == null) onDone()
+            if (error == null) onDone() else busy = false
         }
     }
 
     fun delete(onDone: () -> Unit) {
-        if (pending?.isActive == true) return
-        pending = viewModelScope.launch {
+        if (busy) return
+        busy = true
+        viewModelScope.launch {
             error = graph.guard.deleteRule(ruleId)
-            if (error == null) onDone()
+            if (error == null) onDone() else busy = false
         }
     }
 }
