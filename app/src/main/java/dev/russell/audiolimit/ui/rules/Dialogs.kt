@@ -31,6 +31,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +42,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.russell.audiolimit.data.AppEntry
 import dev.russell.audiolimit.domain.BlockWindow
+import dev.russell.audiolimit.domain.DayMask
 import dev.russell.audiolimit.ui.components.AppIcon
 import dev.russell.audiolimit.ui.components.DayChips
 import java.time.DayOfWeek
@@ -54,8 +58,8 @@ fun AppPickerDialog(
     onDismiss: () -> Unit,
     onConfirm: (Set<String>) -> Unit,
 ) {
-    var selected by remember { mutableStateOf(initial) }
-    var query by remember { mutableStateOf("") }
+    var selected by rememberSaveable(stateSaver = PackageSetSaver) { mutableStateOf(initial) }
+    var query by rememberSaveable { mutableStateOf("") }
     // Include media apps with no launcher entry, and anything already selected.
     val all = remember(apps, mediaPackages) {
         val known = apps.map { it.packageName }.toSet()
@@ -118,7 +122,7 @@ fun AppPickerDialog(
 fun WindowDialog(onDismiss: () -> Unit, onConfirm: (BlockWindow) -> Unit) {
     val start = rememberTimePickerState(initialHour = 23, initialMinute = 0)
     val end = rememberTimePickerState(initialHour = 7, initialMinute = 0)
-    var days by remember { mutableStateOf(DayOfWeek.entries.toSet()) }
+    var days by rememberSaveable(stateSaver = DaySetSaver) { mutableStateOf(DayOfWeek.entries.toSet()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Block window") },
@@ -141,3 +145,7 @@ fun WindowDialog(onDismiss: () -> Unit, onConfirm: (BlockWindow) -> Unit) {
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
+
+// Picker state outlives rotation and other configuration changes.
+private val PackageSetSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })
+private val DaySetSaver = Saver<Set<DayOfWeek>, Int>(save = { DayMask.of(it) }, restore = { DayMask.days(it) })

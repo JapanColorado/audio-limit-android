@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,8 +50,8 @@ fun SettingsScreen() {
     val settings by graph.settings.flow.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var pickingHour by remember { mutableStateOf(false) }
-    var pickingWarn by remember { mutableStateOf(false) }
+    var pickingHour by rememberSaveable { mutableStateOf(false) }
+    var pickingWarn by rememberSaveable { mutableStateOf(false) }
 
     var resumes by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {

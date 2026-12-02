@@ -44,7 +44,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +65,7 @@ import dev.russell.audiolimit.util.formatUntil
 fun EditRuleScreen(ruleId: Long, presetPackage: String?, onDone: () -> Unit) {
     val vm = appViewModel { EditRuleViewModel(it, ruleId, presetPackage) }
     val lockedUntil by vm.lockedUntil.collectAsStateWithLifecycle()
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -144,7 +144,7 @@ private fun KindSelector(kind: RuleKind, onChange: (RuleKind) -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppsSection(vm: EditRuleViewModel, rule: Rule) {
-    var picking by remember { mutableStateOf(false) }
+    var picking by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             when (rule.kind) {
@@ -236,7 +236,7 @@ private fun LimitSection(rule: Rule, update: ((Rule) -> Rule) -> Unit) {
 
 @Composable
 private fun WindowsSection(rule: Rule, update: ((Rule) -> Rule) -> Unit) {
-    var adding by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Block windows", style = MaterialTheme.typography.titleSmall)
         Text(
