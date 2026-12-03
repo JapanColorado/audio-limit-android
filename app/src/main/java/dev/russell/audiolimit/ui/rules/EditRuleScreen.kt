@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import dev.russell.audiolimit.domain.Rule
 import dev.russell.audiolimit.domain.RuleKind
 import dev.russell.audiolimit.ui.appViewModel
@@ -63,7 +64,7 @@ import dev.russell.audiolimit.util.formatUntil
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditRuleScreen(ruleId: Long, presetPackage: String?, onDone: () -> Unit) {
-    val vm = appViewModel { EditRuleViewModel(it, ruleId, presetPackage) }
+    val vm = appViewModel { EditRuleViewModel(it, createSavedStateHandle(), ruleId, presetPackage) }
     val lockedUntil by vm.lockedUntil.collectAsStateWithLifecycle()
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 

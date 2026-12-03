@@ -3,10 +3,12 @@ package dev.russell.audiolimit.ui.rules
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.russell.audiolimit.AppGraph
 import dev.russell.audiolimit.data.AppEntry
+import dev.russell.audiolimit.data.RuleJson
 import dev.russell.audiolimit.domain.Rule
 import dev.russell.audiolimit.domain.RuleKind
 import kotlinx.coroutines.Dispatchers
@@ -20,11 +22,20 @@ import java.time.ZonedDateTime
 
 class EditRuleViewModel(
     private val graph: AppGraph,
+    private val saved: SavedStateHandle,
     private val ruleId: Long,
     presetPackage: String?,
 ) : ViewModel() {
-    var draft by mutableStateOf<Rule?>(null)
-        private set
+    // Mirrored into saved state, so unsaved edits survive the process being killed in the background.
+    private var draftState by mutableStateOf(saved.get<String>(DRAFT)?.let(RuleJson::decode))
+
+    /** The rule being edited. Saving still goes through LockGuard, against the stored rule. */
+    var draft: Rule?
+        get() = draftState
+        private set(value) {
+            draftState = value
+            saved[DRAFT] = value?.let(RuleJson::encode)
+        }
     var error by mutableStateOf<String?>(null)
         private set
     var apps by mutableStateOf<List<AppEntry>>(emptyList())
@@ -47,7 +58,7 @@ class EditRuleViewModel(
 
     init {
         viewModelScope.launch {
-            draft = if (isNew) {
+            if (draft == null) draft = if (isNew) {
                 Rule(
                     name = presetPackage?.let { graph.apps.label(it) } ?: "",
                     kind = RuleKind.APP,
@@ -86,5 +97,9 @@ class EditRuleViewModel(
             error = graph.guard.deleteRule(ruleId)
             if (error == null) onDone() else busy = false
         }
+    }
+
+    private companion object {
+        const val DRAFT = "draft"
     }
 }

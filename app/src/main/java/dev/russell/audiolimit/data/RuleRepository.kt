@@ -44,3 +44,41 @@ private fun Rule.toEntity() = RuleEntity(
     limitDaysMask = DayMask.of(limitDays),
     windowsJson = Json.encodeToString(windows.map { WindowJson(it.startMinute, it.endMinute, DayMask.of(it.days)) }),
 )
+
+@Serializable
+private data class RuleJsonData(
+    val id: Long,
+    val name: String,
+    val kind: String,
+    val packages: List<String>,
+    val limitMinutes: Int?,
+    val limitDays: Int,
+    val windows: List<WindowJson>,
+)
+
+/** A whole rule as one JSON string, for saved instance state (an unsaved draft outliving process death). */
+object RuleJson {
+    fun encode(rule: Rule): String = Json.encodeToString(
+        RuleJsonData(
+            id = rule.id,
+            name = rule.name,
+            kind = rule.kind.name,
+            packages = rule.packages.sorted(),
+            limitMinutes = rule.limitMinutes,
+            limitDays = DayMask.of(rule.limitDays),
+            windows = rule.windows.map { WindowJson(it.startMinute, it.endMinute, DayMask.of(it.days)) },
+        ),
+    )
+
+    fun decode(json: String): Rule = Json.decodeFromString<RuleJsonData>(json).let { d ->
+        Rule(
+            id = d.id,
+            name = d.name,
+            kind = RuleKind.valueOf(d.kind),
+            packages = d.packages.toSet(),
+            limitMinutes = d.limitMinutes,
+            limitDays = DayMask.days(d.limitDays),
+            windows = d.windows.map { BlockWindow(it.start, it.end, DayMask.days(it.days)) },
+        )
+    }
+}
