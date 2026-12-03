@@ -30,6 +30,7 @@ class MediaListenerService : NotificationListenerService() {
     }
 
     override fun onListenerConnected() {
+        disconnect() // A reconnect without a disconnect in between must not register everything twice.
         val msm = getSystemService(MediaSessionManager::class.java)
         val component = ComponentName(this, MediaListenerService::class.java)
         msm.addOnActiveSessionsChangedListener(sessionsListener, component, handler)
@@ -39,9 +40,20 @@ class MediaListenerService : NotificationListenerService() {
         }
     }
 
-    override fun onListenerDisconnected() {
+    override fun onListenerDisconnected() = disconnect()
+
+    // The system can destroy the service without calling onListenerDisconnected first; without this the
+    // session listener, controller callbacks and evaluation collector would outlive it, and playback that
+    // was in progress would never be closed out.
+    override fun onDestroy() {
+        disconnect()
+        super.onDestroy()
+    }
+
+    private fun disconnect() {
+        val s = scope ?: return
         getSystemService(MediaSessionManager::class.java).removeOnActiveSessionsChangedListener(sessionsListener)
-        scope?.cancel()
+        s.cancel()
         scope = null
         setControllers(emptyList())
     }
