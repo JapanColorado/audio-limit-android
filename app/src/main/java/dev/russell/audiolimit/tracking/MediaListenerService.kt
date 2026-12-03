@@ -2,10 +2,12 @@ package dev.russell.audiolimit.tracking
 
 import android.content.ComponentName
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import dev.russell.audiolimit.appGraph
 import kotlinx.coroutines.CoroutineScope
@@ -21,8 +23,12 @@ class MediaListenerService : NotificationListenerService() {
     private val graph by lazy { appGraph }
     private val handler = Handler(Looper.getMainLooper())
     private val callbacks = mutableMapOf<MediaController, MediaController.Callback>()
-    /** Controllers we've already asked to pause; if they keep playing we escalate to stop(). */
-    private val pauseAttempted = mutableSetOf<MediaController>()
+    /**
+     * Sessions we've asked to pause, and when. One still playing [PAUSE_GRACE_MS] later gets stop().
+     * Keyed by session token, which survives the controller rebuild on every active-session change.
+     */
+    private val pausedAt = mutableMapOf<MediaSession.Token, Long>()
+    private val enforceAgain = Runnable { enforce() }
     private var scope: CoroutineScope? = null
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { list ->
@@ -55,13 +61,13 @@ class MediaListenerService : NotificationListenerService() {
         getSystemService(MediaSessionManager::class.java).removeOnActiveSessionsChangedListener(sessionsListener)
         s.cancel()
         scope = null
+        handler.removeCallbacks(enforceAgain)
         setControllers(emptyList())
     }
 
     private fun setControllers(controllers: List<MediaController>) {
         callbacks.forEach { (controller, callback) -> controller.unregisterCallback(callback) }
         callbacks.clear()
-        pauseAttempted.clear()
         for (controller in controllers) {
             val callback = object : MediaController.Callback() {
                 override fun onPlaybackStateChanged(state: PlaybackState?) = update()
@@ -80,8 +86,9 @@ class MediaListenerService : NotificationListenerService() {
 
     private fun enforce() {
         val evaluation = graph.enforcer.evaluation.value
-        pauseAttempted.retainAll { it.isPlaying }
-        for (controller in callbacks.keys.filter { it.isPlaying }) {
+        val playing = callbacks.keys.filter { it.isPlaying }
+        pausedAt.keys.retainAll(playing.map { it.sessionToken }.toSet())
+        for (controller in playing) {
             val pkg = controller.packageName
             val block = evaluation.blockFor(pkg)
             if (block == null) {
@@ -90,11 +97,26 @@ class MediaListenerService : NotificationListenerService() {
                     .forEach { graph.notifier.warn(it, evaluation.dayStart) }
                 continue
             }
-            if (pauseAttempted.add(controller)) controller.transportControls.pause()
-            else controller.transportControls.stop()
+            val now = SystemClock.elapsedRealtime()
+            val askedAt = pausedAt[controller.sessionToken]
+            if (askedAt == null) {
+                pausedAt[controller.sessionToken] = now
+                controller.transportControls.pause()
+                // Come back once the grace is up even if nothing else changes by then.
+                handler.removeCallbacks(enforceAgain)
+                handler.postDelayed(enforceAgain, PAUSE_GRACE_MS)
+            } else if (now - askedAt >= PAUSE_GRACE_MS) {
+                // Still playing after being asked to pause (or an earlier stop): escalate.
+                controller.transportControls.stop()
+            }
             graph.notifier.paused(graph.apps.label(pkg), pkg, block)
         }
     }
 
     private val MediaController.isPlaying get() = playbackState?.state == PlaybackState.STATE_PLAYING
+
+    private companion object {
+        /** How long an app gets to act on pause() before stop(). Some report PLAYING briefly after pausing. */
+        const val PAUSE_GRACE_MS = 2_000L
+    }
 }
