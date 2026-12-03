@@ -1,7 +1,9 @@
 package dev.russell.audiolimit.blocking
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ComponentName
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.StringRes
@@ -24,6 +26,7 @@ import kotlinx.coroutines.launch
 class BlockAccessibilityService : AccessibilityService() {
     private val graph by lazy { appGraph }
     private var scope: CoroutineScope? = null
+    /** The app in front, ignoring overlays such as the shade and keyboard; see [ForegroundApp]. */
     private var foregroundPkg: String? = null
     private var lastBlockAt = 0L
     private var lastGuardCheckAt = 0L
@@ -47,13 +50,17 @@ class BlockAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString() ?: return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            foregroundPkg = pkg
+            foregroundPkg = ForegroundApp.after(foregroundPkg, pkg, keyboardPackage())
             if (checkAppLock(pkg)) return
         }
         if (pkg in GUARDED_PACKAGES) checkSettingsGuard()
     }
 
     override fun onInterrupt() = Unit
+
+    private fun keyboardPackage(): String? =
+        Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+            ?.let { ComponentName.unflattenFromString(it)?.packageName }
 
     /** Returns true if [pkg] was locked and got covered. */
     private fun checkAppLock(pkg: String): Boolean {
