@@ -30,10 +30,11 @@ import dev.russell.audiolimit.domain.UsageDay
 import dev.russell.audiolimit.domain.UsageMath
 import dev.russell.audiolimit.ui.appViewModel
 import dev.russell.audiolimit.ui.components.AppIcon
-import dev.russell.audiolimit.ui.ticker
 import dev.russell.audiolimit.util.formatDuration
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.ZonedDateTime
@@ -44,7 +45,10 @@ data class DayStats(val title: String, val totalMillis: Long, val apps: List<App
 data class StatsState(val week: List<AppTotal> = emptyList(), val days: List<DayStats> = emptyList())
 
 class StatsViewModel(private val graph: AppGraph) : ViewModel() {
-    val state: StateFlow<StatsState> = ticker(30_000).map { load() }
+    // Reload when usage is written or the usage day rolls over, rather than polling every 30 s.
+    val state: StateFlow<StatsState> =
+        combine(graph.usage.changes(), graph.enforcer.evaluation.map { it.dayStart }.distinctUntilChanged()) { _, _ -> }
+            .map { load() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsState())
 
     private suspend fun load(): StatsState {
