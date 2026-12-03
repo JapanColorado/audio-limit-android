@@ -8,6 +8,7 @@ import dev.russell.audiolimit.data.RuleRepository
 import dev.russell.audiolimit.data.SettingsRepository
 import dev.russell.audiolimit.data.UsageRepository
 import dev.russell.audiolimit.data.db.AppDatabase
+import dev.russell.audiolimit.system.screenInteractive
 import dev.russell.audiolimit.tracking.Notifier
 import dev.russell.audiolimit.tracking.PlaybackTracker
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +22,7 @@ class AppGraph(context: Context) {
     val settings = SettingsRepository(context, scope)
     val rules = RuleRepository(db.ruleDao())
     val usage = UsageRepository(db.usageDao())
-    val enforcer = Enforcer(rules, usage, settings, scope)
+    val enforcer = Enforcer(rules, usage, settings, context.screenInteractive(), scope)
     val guard = LockGuard(enforcer, rules, settings)
     val tracker = PlaybackTracker(db.usageDao(), scope)
     val notifier = Notifier(context)
