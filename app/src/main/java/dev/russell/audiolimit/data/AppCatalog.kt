@@ -1,19 +1,42 @@
 package dev.russell.audiolimit.data
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import java.util.concurrent.ConcurrentHashMap
 
 data class AppEntry(val packageName: String, val label: String)
 
-/** Labels and icons for installed apps, cached in memory. */
+/** Labels and icons for installed apps, cached in memory until the app is installed, updated or removed. */
 class AppCatalog(private val context: Context) {
     private val pm = context.packageManager
     private val labels = ConcurrentHashMap<String, String>()
     private val icons = ConcurrentHashMap<String, Bitmap>()
+
+    init {
+        // The process lives as long as the notification listener, so without this a renamed or reinstalled
+        // app (or one looked up before it was installed, cached as its package name) stayed stale until reboot.
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addDataScheme("package")
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val pkg = intent.data?.schemeSpecificPart ?: return
+                labels.remove(pkg)
+                icons.remove(pkg)
+            }
+        }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
 
     /** The app's label, or its package name if it's not installed. */
     fun label(pkg: String): String = labels.getOrPut(pkg) {
