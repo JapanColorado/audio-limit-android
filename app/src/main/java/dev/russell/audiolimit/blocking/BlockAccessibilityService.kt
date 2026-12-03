@@ -36,7 +36,7 @@ class BlockAccessibilityService : AccessibilityService() {
         scope = MainScope().also { s ->
             s.launch {
                 graph.enforcer.evaluation.collect {
-                    foregroundPkg?.let { pkg -> checkAppLock(pkg) }
+                    foreground()?.let { pkg -> checkAppLock(pkg) }
                 }
             }
         }
@@ -57,6 +57,17 @@ class BlockAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() = Unit
+
+    /**
+     * [foregroundPkg], or if no window change has arrived since the service (re)connected, the app in
+     * the active window. A rebind (process restart, app update, another accessibility client such as
+     * UiAutomation suppressing services) starts with nothing known, and a lock that began before the
+     * next app switch would otherwise leave the app in front uncovered.
+     */
+    private fun foreground(): String? = foregroundPkg
+        ?: rootInActiveWindow?.packageName?.toString()
+            ?.let { ForegroundApp.after(null, it, keyboardPackage()) }
+            ?.also { foregroundPkg = it }
 
     private fun keyboardPackage(): String? =
         Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
