@@ -76,7 +76,7 @@ fun AppPickerDialog(
     val shown = all.filter { query.isBlank() || it.label.contains(query, ignoreCase = true) }
 
     // Edge to edge, padding for the system bars, cutout and keyboard ourselves: a full-width dialog window
-    // that fits the system windows was shifted past the cutout in landscape, pushing its right edge
+    // that fits the system windows gets shifted past the cutout in landscape, pushing its right edge
     // (Cancel/Done and the checkboxes) off screen.
     Dialog(
         onDismissRequest = onDismiss,

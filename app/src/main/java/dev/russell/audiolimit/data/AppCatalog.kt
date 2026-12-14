@@ -20,7 +20,7 @@ class AppCatalog(private val context: Context) {
 
     init {
         // The process lives as long as the notification listener, so without this a renamed or reinstalled
-        // app (or one looked up before it was installed, cached as its package name) stayed stale until reboot.
+        // app (or one looked up before it was installed, cached as its package name) would stay stale until reboot.
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_CHANGED)

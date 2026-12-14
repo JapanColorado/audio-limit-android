@@ -1,7 +1,5 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 Audio Limit (`dev.russell.audiolimit`): an Android app (Kotlin, Jetpack Compose / Material 3, single `app` module, minSdk 31) that tracks media playback per app and enforces LockMeOut-style limits — per-app, group, and total daily budgets plus time-of-day block windows.
 
 ## Commands
@@ -9,17 +7,15 @@ Audio Limit (`dev.russell.audiolimit`): an Android app (Kotlin, Jetpack Compose 
 pixi tasks wrap `./gradlew` (the wrapper pins Gradle 8.11.1; pixi supplies JDK 21). Never run `./gradlew` outside pixi.
 
 ```sh
+pixi run check         # what CI runs: lint + unit tests
 pixi run test          # JVM unit tests (domain logic)
-pixi run lint          # ./gradlew lintDebug
 pixi run build-debug   # assembleDebug; `build` = assembleRelease (minified, signed only if keystore.properties exists, else debug-signed)
 pixi run run-debug     # install debug (appId dev.russell.audiolimit.debug) and launch
 pixi run logs          # logcat tag AudioLimit
 pixi run sessions      # dumpsys media_session: which apps have sessions and their states
 ```
 
-## Releases
-
-Every push to `main` that passes `.github/workflows/ci.yml` (the same checks as `pixi run check`) publishes a signed APK as a GitHub release tagged `v<versionName>`. Obtainium on the phone installs it. Pushes that touch only docs don't release. `versionCode` is the commit count and `versionName` is `<base>.<count>`: bump the base in `app/build.gradle.kts` by hand, never hard-code `versionCode`, and never rewrite `main`'s history. CI signs with the keystore in the repo secrets, which must stay the key the installed app was signed with (the workflow's `EXPECTED_CERT_SHA256` enforces this). The shared change → emulator → push loop is in `~/Projects/Android-Apps/CLAUDE.md`.
+Build, test, release and signing workflow: `~/Projects/Android-Apps/CLAUDE.md`.
 
 ## Architecture
 
@@ -34,3 +30,14 @@ Every push to `main` that passes `.github/workflows/ci.yml` (the same checks as 
 ## Database
 
 Room, `AppDatabase.VERSION` = 1, schemas exported to `app/schemas/`. There is no destructive fallback: a schema change needs a real `Migration`.
+
+## Manual test checklist (emulator)
+
+1. Grant all access; play Spotify/YouTube → it appears on Today with the playing icon, time increases.
+2. Create a 5 min app rule; at ~0–5 min left a warning notification appears; at the limit, playback pauses, a "Paused" notification appears.
+3. Press play again → it's paused again within a second.
+4. Open the app → lock screen with unlock time; "Go home" / back go to the launcher.
+5. Edit the locked rule: raising the limit or deleting is refused; lowering it saves. The same holds from the moment the warning appears.
+6. With a lock active, open Settings → Apps → Audio Limit → bounced to the lock screen. Settings → reset hour change refused.
+7. Add a block window covering now on an unlimited rule → app is blocked immediately; ends at the window end.
+8. With device admin on, "Protect settings while locked" off, and a rule inside its warning time: Settings → Device admin apps → Audio Limit → bounced to the lock screen ("Uninstall protection…").

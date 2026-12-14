@@ -45,7 +45,7 @@ data class DayStats(val title: String, val totalMillis: Long, val apps: List<App
 data class StatsState(val week: List<AppTotal> = emptyList(), val days: List<DayStats> = emptyList())
 
 class StatsViewModel(private val graph: AppGraph) : ViewModel() {
-    // Reload when usage is written or the usage day rolls over, rather than polling every 30 s.
+    // Reload when usage is written or the usage day rolls over.
     val state: StateFlow<StatsState> =
         combine(graph.usage.changes(), graph.enforcer.evaluation.map { it.dayStart }.distinctUntilChanged()) { _, _ -> }
             .map { load() }
