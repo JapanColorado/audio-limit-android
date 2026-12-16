@@ -3,6 +3,12 @@
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Bulwark's one-time import (self-control-apps android/IMPORT.md). Bulwark declares the same
+         permission; both are signed with the same key, so install order doesn't matter. -->
+    <permission
+        android:name="dev.russell.bulwark.permission.IMPORT"
+        android:protectionLevel="signature" />
+
     <!-- The app picker lists launchable apps; the block screen and settings guard need labels. -->
     <queries>
         <intent>
@@ -72,5 +78,12 @@
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
             </intent-filter>
         </receiver>
+
+        <!-- Read-only export for Bulwark's import; writes are refused in code. -->
+        <provider
+            android:name=".export.ExportProvider"
+            android:authorities="${applicationId}.export"
+            android:exported="true"
+            android:readPermission="dev.russell.bulwark.permission.IMPORT" />
     </application>
 </manifest>
