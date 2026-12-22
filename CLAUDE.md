@@ -15,7 +15,7 @@ pixi run logs          # logcat tag AudioLimit
 pixi run sessions      # dumpsys media_session: which apps have sessions and their states
 ```
 
-Build, test, release and signing workflow: `~/Projects/Android-Apps/CLAUDE.md`.
+Build, test, release and signing workflow: `~/Code/android/CLAUDE.md`.
 
 ## Architecture
 
