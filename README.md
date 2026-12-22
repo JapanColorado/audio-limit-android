@@ -13,7 +13,7 @@ Tracks how long each app plays audio/media and locks apps once you hit a limit â
 
 Every push to `main` that passes CI publishes a signed APK on the [Releases page](https://github.com/JapanColorado/audio-limit-android/releases). To install it and get updates automatically, add `https://github.com/JapanColorado/audio-limit-android` as a GitHub source in [Obtainium](https://github.com/ImranR98/Obtainium).
 
-To build it yourself you need [pixi](https://pixi.sh) (it supplies JDK 21) and an Android SDK at `~/Android/Sdk`:
+To build it yourself you need [pixi](https://pixi.sh) (it supplies JDK 21) and an Android SDK at `~/.android/sdk`:
 
 ```sh
 pixi run build        # release APK, signed with keystore.properties if present, else debug-signed
